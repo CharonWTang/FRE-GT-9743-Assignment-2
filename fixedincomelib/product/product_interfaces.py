@@ -1,5 +1,9 @@
 from abc import ABCMeta, abstractclassmethod, abstractmethod
-from typing import Self, Any, List
+from typing import Any, List
+try:
+    from typing import Self
+except ImportError:
+    from typing_extensions import Self
 from fixedincomelib.date import Date
 from fixedincomelib.market.basics import Currency
 from fixedincomelib.product.utilities import *

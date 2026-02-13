@@ -40,6 +40,9 @@ class ProductPortfolio(Product):
     def num_elemnts(self):
         return self.num_elements_
 
+    def num_cashflows(self) -> int:
+        return self.num_elements_
+
     def element(self, i: int) -> Product:
         assert 0 <= i < self.num_elemnts
         return self.elements_[i][0]

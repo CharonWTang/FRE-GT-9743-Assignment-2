@@ -1,5 +1,9 @@
 import os, json
-from typing import Optional, Self, Any
+from typing import Optional, Any
+try:
+    from typing import Self
+except ImportError:
+    from typing_extensions import Self
 from abc import ABC, abstractmethod
 
 ### default config path

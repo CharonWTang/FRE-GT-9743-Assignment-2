@@ -2,7 +2,11 @@ import os, csv, json
 from abc import ABC
 import datetime as dt
 import pandas as pd
-from typing import Self, Any, Optional
+from typing import Any, Optional
+try:
+    from typing import Self
+except ImportError:
+    from typing_extensions import Self
 import QuantLib as ql
 from fixedincomelib.date import Date, Period
 from fixedincomelib.date.basics import TermOrTerminationDate

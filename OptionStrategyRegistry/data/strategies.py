@@ -166,5 +166,30 @@ class OptionStrategy:
 
 ### Option Strategy Registry
 class OptionStrategyRegistry(Registry):
+    def __new__(cls):
+        return super().__new__(cls, "option_strategies", "strategies.yaml")
 
-### TODO
+    def register(self, name: str, strategy):
+        if not super().register(name, strategy):
+            return False
+
+        if isinstance(strategy, OptionStrategy):
+            self._registry[name] = strategy
+            return True
+
+        if isinstance(strategy, dict):
+            self._registry[name] = OptionStrategy.createFromDict(name, strategy)
+            return True
+
+        if isinstance(strategy, (list, tuple)):
+            if len(strategy) != 3:
+                raise ValueError(
+                    "List strategy must be [opt_types, delta_strikes, weights]."
+                )
+            opt_types, delta_strikes, weights = strategy
+            self._registry[name] = OptionStrategy.createFromList(
+                name, opt_types, delta_strikes, weights
+            )
+            return True
+
+        raise ValueError("Unsupported strategy type for registration.")

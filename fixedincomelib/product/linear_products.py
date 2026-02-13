@@ -292,12 +292,56 @@ class InterestRateStream(ProductPortfolio):
             raise Exception("Cannot have both floating index and fixed rate invalid.")
 
         ### TODO
-        # use utilities functions to make schedule
+        schedule = make_schedule(
+            effective_date,
+            termination_date,
+            accrual_period,
+            buseinss_day_convention,
+            holiday_convention,
+        )
 
         products, weights = [], []
 
         ### TODO
-
+        calendar = (
+            IndexRegistry().get(float_index).fixingCalendar()
+            if float_index is not None
+            else ql.QuantLib.NullCalendar()
+        )
+        for i in range(len(schedule) - 1):
+            start_date = schedule[i]
+            end_date = schedule[i + 1]
+            payment_date = Date(
+                calendar.advance(end_date, payment_offset, payment_business_day_convention)
+            )
+            if float_index is not None and is_on_index:
+                products.append(
+                    ProductOvernightIndexCashflow(
+                        start_date,
+                        TermOrTerminationDate(end_date),
+                        float_index,
+                        ois_compounding,
+                        ois_spread,
+                        notional,
+                        payment_date,
+                    )
+                )
+            elif fixed_rate is not None:
+                products.append(
+                    ProductFixedAccrued(
+                        start_date,
+                        end_date,
+                        currency,
+                        notional * fixed_rate,
+                        accrual_basis,
+                        payment_date,
+                        payment_business_day_convention,
+                        payment_holiday_convention,
+                    )
+                )
+            else:
+                raise Exception("Unsupported InterestRateStream configuration.")
+            weights.append(1.0)
         super().__init__(products, weights)
 
     def cashflow(self, i: int) -> Product:
@@ -374,9 +418,61 @@ class ProductRFRSwap(Product):
 
         # floating leg
         ### TODO
+        calendar = self.on_index_.fixingCalendar()
+        float_schedule = make_schedule(
+            self.effective_date_,
+            self.termination_date_,
+            self.floating_leg_accrual_period_,
+            self.pay_holiday_convention_,
+            self.pay_business_day_convention_,
+            self.accrual_basis_,
+        )
+        float_products = []
+        for idx, row in float_schedule.iterrows():
+            start_date = row['StartDate']
+            end_date = row['EndDate']
+            payment_date = row['PaymentDate']
+            float_products.append(
+                ProductOvernightIndexCashflow(
+                    start_date,
+                    TermOrTerminationDate(end_date),
+                    self.on_index_str_,
+                    self.compounding_method_,
+                    self.spread_,
+                    -fixed_leg_sign * self.notional_,
+                    payment_date,
+                )
+            )
+        self.floating_leg_ = ProductPortfolio(float_products, [1.0] * len(float_products))
 
         # fixed leg
         ### TODO
+        fixed_schedule = make_schedule(
+            self.effective_date_,
+            self.termination_date_,
+            self.accrual_period_,
+            self.pay_holiday_convention_,
+            self.pay_business_day_convention_,
+            self.accrual_basis_,
+        )
+        fixed_products = []
+        for idx, row in fixed_schedule.iterrows():    
+            start_date = row['StartDate']
+            end_date = row['EndDate']
+            payment_date = row['PaymentDate']
+            fixed_products.append(
+                ProductFixedAccrued(
+                    start_date,
+                    end_date,
+                    self.currency_,
+                    fixed_leg_sign * self.notional_ * self.fixed_rate_,
+                    self.accrual_basis_,
+                    payment_date,
+                    self.pay_business_day_convention_,
+                    self.pay_holiday_convention_,
+                )
+            )
+        self.fixed_leg_ = ProductPortfolio(fixed_products, [1.0] * len(fixed_products))
 
     def floating_leg_cash_flow(self, i: int) -> Product:
         assert 0 <= i < self.floating_leg_.num_cashflows()
